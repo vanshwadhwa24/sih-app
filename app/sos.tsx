@@ -210,20 +210,6 @@ const styles = StyleSheet.create({
     fontSize: 14,
     textAlign: "center",
   },
-  sosSubText: {
-    color: "#fff",
-    fontSize: 12,
-    textAlign: "center",
-    opacity: 0.8,
-    marginTop: 2,
-  },
-  shakeText: {
-    color: "#fff",
-    fontSize: 12,
-    textAlign: "center",
-    opacity: 0.9,
-    marginTop: 4,
-  },
   cardText: {
     color: "#ccc",
     fontSize: 15,
