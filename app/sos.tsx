@@ -1,6 +1,15 @@
+import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import * as Location from 'expo-location';
 import React, { useEffect, useRef, useState } from "react";
-import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { Animated, Image, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+
+const quickAssistance = [
+  { label: "Police", icon: "police-badge", color: "#3e8cff" },
+  { label: "Hospital", icon: "hospital", color: "#4cd964" },
+  { label: "Fire", icon: "fire", color: "#ff3b30" },
+  { label: "Women Helpline", icon: "human-female", color: "#ff2d55" },
+  { label: "Child Helpline", icon: "baby-face-outline", color: "#ff9500" },
+];
 
 export default function SOS() {
   const [location, setLocation] = useState<string>("Locating...");
@@ -24,134 +33,99 @@ export default function SOS() {
   const [countdown, setCountdown] = useState<number | null>(null);
   const [sosSent, setSosSent] = useState(false);
   const timerRef = useRef<number | null>(null);
+  const scaleAnim = useRef(new Animated.Value(1)).current;
 
   const handlePressIn = () => {
-    setCountdown(2);
-    timerRef.current = window.setInterval(() => {
+    setCountdown(3);
+    Animated.loop(
+      Animated.sequence([
+        Animated.timing(scaleAnim, { toValue: 1.08, duration: 400, useNativeDriver: true }),
+        Animated.timing(scaleAnim, { toValue: 1, duration: 400, useNativeDriver: true }),
+      ])
+    ).start();
+
+    timerRef.current = setInterval(() => {
       setCountdown((prev) => {
-        if (prev && prev > 1) {
-          return prev - 1;
-        } else {
-          if (timerRef.current) {
-            clearInterval(timerRef.current);
-            timerRef.current = null;
-          }
-          setCountdown(null);
+        if (prev === 1) {
+          clearInterval(timerRef.current);
           setSosSent(true);
-          return null;
+          Animated.timing(scaleAnim, { toValue: 1, duration: 200, useNativeDriver: true }).start();
+          return 0;
         }
+        return prev - 1;
       });
     }, 1000);
   };
 
   const handlePressOut = () => {
-    if (!sosSent) {
-      if (timerRef.current) {
-        clearInterval(timerRef.current);
-        timerRef.current = null;
-      }
-      setCountdown(null);
+    clearInterval(timerRef.current);
+    Animated.timing(scaleAnim, { toValue: 1, duration: 200, useNativeDriver: true }).start();
+    setCountdown(0);
+  };
+
+  const getButtonContent = () => {
+    if (sosSent) {
+      return (
+        <>
+          <Ionicons name="alert-circle" size={32} color="#fff" style={{ marginBottom: 8 }} />
+          <Text style={styles.sosSentText}>SOS has been sent</Text>
+          {/* <Text style={styles.sosSentSubText}>Stay safe. Help is on the way.</Text> */}
+        </>
+      );
     }
+    if (countdown > 0) {
+      return (
+        <Text style={styles.countdownText}>{countdown}</Text>
+      );
+    }
+    return (
+      <>
+        <Ionicons name="warning" size={32} color="#fff" style={{ marginBottom: 8 }} />
+        <Text style={styles.sosText}>Press & Hold for 3 seconds</Text>
+      </>
+    );
   };
 
   return (
-    <View style={[styles.container, sosSent ? styles.emergencyBg : styles.normalBg]}>
-      {/* Header */}
-      <View style={[styles.header, sosSent && styles.headerEmergency]}>
-        <View style={styles.locationContainer}>
-          <Text style={styles.locationIcon}>📍</Text>
-          <Text style={[styles.locationText, sosSent && styles.locationTextEmergency]}>
-            {location}
-          </Text>
+    <View style={styles.container}>
+      <View style={styles.header}>
+        <Ionicons name="location-sharp" size={22} color="#3e8cff" />
+        <Text style={styles.locationText}>Your Location: {location}</Text>
+      </View>
+      <View style={styles.card}>
+        <Animated.View style={[styles.sosButton, sosSent && styles.sosButtonEmergency, { transform: [{ scale: scaleAnim }] }]}>
+          <TouchableOpacity
+            activeOpacity={0.8}
+            onPressIn={sosSent ? undefined : handlePressIn}
+            onPressOut={sosSent ? undefined : handlePressOut}
+            disabled={sosSent}
+            style={{ alignItems: "center", justifyContent: "center", width: "100%", height: "100%" }}
+          >
+            {getButtonContent()}
+          </TouchableOpacity>
+        </Animated.View>
+        <Text style={styles.cardText}>
+          {sosSent
+            ? "Emergency services have been notified. Stay calm and safe."
+            : "SOS will be sent to your emergency contacts and local authorities."}
+        </Text>
+      </View>
+      <View style={styles.assistSection}>
+        <Text style={styles.assistTitle}>Quick Assistance</Text>
+        <View style={styles.assistRow}>
+          {quickAssistance.map((item) => (
+            <TouchableOpacity key={item.label} style={[styles.assistBtn, { backgroundColor: item.color + "22" }]}>
+              <MaterialCommunityIcons name={item.icon} size={28} color={item.color} />
+              <Text style={[styles.assistLabel, { color: item.color }]}>{item.label}</Text>
+            </TouchableOpacity>
+          ))}
         </View>
       </View>
-
-      {/* Main Content */}
-      <View style={styles.content}>
-        <View style={[styles.mainCard, sosSent && styles.mainCardEmergency]}>
-          {/* Title Section */}
-          <View style={styles.titleSection}>
-            <Text style={[styles.title, sosSent && styles.titleEmergency]}>
-              SOS Emergency
-            </Text>
-            <Text style={[styles.subtitle, sosSent && styles.subtitleEmergency]}>
-              Emergency assistance and contacts
-            </Text>
-          </View>
-
-          {/* SOS Button */}
-          <TouchableOpacity
-            style={[
-              styles.sosButton,
-              countdown !== null && styles.sosButtonActive,
-              sosSent && styles.sosButtonSent
-            ]}
-            onPressIn={handlePressIn}
-            onPressOut={handlePressOut}
-            activeOpacity={0.8}
-            disabled={sosSent}
-          >
-            <View style={styles.sosButtonInner}>
-              {!sosSent ? (
-                <Text style={[styles.sosText, countdown !== null && styles.sosTextActive]}>
-                  {countdown !== null ? `Sending in ${countdown}s` : 'Hold for 2 seconds'}
-                </Text>
-              ) : (
-                <Text style={styles.sosSentText}>
-                  ✓ SOS Sent Successfully{'\n'}Help is on the way
-                </Text>
-              )}
-            </View>
-          </TouchableOpacity>
-
-          {/* Quick Assistance */}
-          <View style={[styles.quickAssist, sosSent && styles.quickAssistEmergency]}>
-            <Text style={[styles.quickAssistTitle, sosSent && styles.quickAssistTitleEmergency]}>
-              Quick Assistance
-            </Text>
-            
-            <View style={styles.assistGrid}>
-              <View style={styles.assistRow}>
-                <TouchableOpacity style={[styles.assistButton, styles.policeButton]}>
-                  <Text style={styles.assistIcon}>🚨</Text>
-                  <Text style={[styles.assistText, sosSent && styles.assistTextEmergency]}>
-                    Police
-                  </Text>
-                </TouchableOpacity>
-                
-                <TouchableOpacity style={[styles.assistButton, styles.medicalButton]}>
-                  <Text style={styles.assistIcon}>🏥</Text>
-                  <Text style={[styles.assistText, sosSent && styles.assistTextEmergency]}>
-                    Medical
-                  </Text>
-                </TouchableOpacity>
-                
-                <TouchableOpacity style={[styles.assistButton, styles.fireButton]}>
-                  <Text style={styles.assistIcon}>🚒</Text>
-                  <Text style={[styles.assistText, sosSent && styles.assistTextEmergency]}>
-                    Fire Dept
-                  </Text>
-                </TouchableOpacity>
-              </View>
-              
-              <View style={styles.assistRow}>
-                <TouchableOpacity style={[styles.assistButton, styles.womenButton]}>
-                  <Text style={styles.assistIcon}>👩‍🦰</Text>
-                  <Text style={[styles.assistText, sosSent && styles.assistTextEmergency]}>
-                    Women's Help
-                  </Text>
-                </TouchableOpacity>
-                
-                <TouchableOpacity style={[styles.assistButton, styles.childButton]}>
-                  <Text style={styles.assistIcon}>🧒</Text>
-                  <Text style={[styles.assistText, sosSent && styles.assistTextEmergency]}>
-                    Child Help
-                  </Text>
-                </TouchableOpacity>
-              </View>
-            </View>
-          </View>
-        </View>
+      <View style={styles.illustrationWrap}>
+        <Image
+          source={{ uri: "https://cdn.dribbble.com/users/2046015/screenshots/15145399/media/6e8e7e8e7e8e7e8e7e8e7e8e7e8e7e.png?compress=1&resize=800x600" }}
+          style={styles.illustration}
+        />
       </View>
     </View>
   );
@@ -160,225 +134,146 @@ export default function SOS() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
+    backgroundColor: "#181818",
+    paddingTop: 40,
+    alignItems: "center",
   },
-  normalBg: {
-    backgroundColor: "#0a0a0a",
-  },
-  emergencyBg: {
-    backgroundColor: "#dc2626",
-  },
-  
-  // Header Styles
   header: {
-    paddingTop: 50,
-    paddingBottom: 20,
-    paddingHorizontal: 24,
-    backgroundColor: "rgba(15, 15, 15, 0.95)",
-    borderBottomLeftRadius: 24,
-    borderBottomRightRadius: 24,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 8,
-    elevation: 8,
-  },
-  headerEmergency: {
-    backgroundColor: "rgba(255, 255, 255, 0.95)",
-  },
-  locationContainer: {
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "center",
-  },
-  locationIcon: {
-    fontSize: 20,
-    marginRight: 8,
+    marginBottom: 18,
+    backgroundColor: "#232323",
+    borderRadius: 16,
+    padding: 10,
+    width: "88%",
+    shadowColor: "#000",
+    shadowOpacity: 0.08,
+    shadowRadius: 4,
+    elevation: 2,
   },
   locationText: {
-    fontSize: 16,
+    color: "#3e8cff",
     fontWeight: "600",
-    color: "#ffffff",
+    fontSize: 15,
+    marginLeft: 8,
   },
-  locationTextEmergency: {
-    color: "#1f2937",
-  },
-  
-  // Content Styles
-  content: {
-    flex: 1,
-    paddingHorizontal: 20,
-    paddingTop: 20,
-  },
-  mainCard: {
-    backgroundColor: "rgba(24, 24, 27, 0.8)",
-    borderRadius: 32,
-    padding: 32,
-    borderWidth: 1,
-    borderColor: "rgba(255, 255, 255, 0.1)",
+  card: {
+    backgroundColor: "#232323",
+    borderRadius: 24,
+    alignItems: "center",
+    padding: 28,
+    width: "88%",
     shadowColor: "#000",
-    shadowOffset: { width: 0, height: 12 },
-    shadowOpacity: 0.4,
-    shadowRadius: 24,
-    elevation: 12,
+    shadowOpacity: 0.12,
+    shadowRadius: 12,
+    elevation: 6,
+    marginBottom: 28,
   },
-  mainCardEmergency: {
-    backgroundColor: "rgba(255, 255, 255, 0.95)",
-    borderColor: "rgba(220, 38, 38, 0.3)",
-  },
-  
-  // Title Section
-  titleSection: {
-    alignItems: "center",
-    marginBottom: 32,
-  },
-  title: {
-    fontSize: 36,
-    fontWeight: "800",
-    color: "#ffffff",
-    marginBottom: 8,
-    letterSpacing: 1.2,
-    textAlign: "center",
-  },
-  titleEmergency: {
-    color: "#dc2626",
-  },
-  subtitle: {
-    fontSize: 16,
-    color: "rgba(255, 255, 255, 0.7)",
-    textAlign: "center",
-    fontWeight: "500",
-  },
-  subtitleEmergency: {
-    color: "rgba(220, 38, 38, 0.8)",
-  },
-  
-  // SOS Button
   sosButton: {
-    width: 200,
-    height: 200,
+    backgroundColor: "#3e8cff",
     borderRadius: 100,
-    backgroundColor: "#dc2626",
-    alignSelf: "center",
-    justifyContent: "center",
+    width: 120,
+    height: 120,
     alignItems: "center",
-    marginBottom: 40,
-    shadowColor: "#dc2626",
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.4,
-    shadowRadius: 16,
-    elevation: 12,
-    borderWidth: 3,
-    borderColor: "rgba(220, 38, 38, 0.3)",
-  },
-  sosButtonActive: {
-    backgroundColor: "#b91c1c",
-    shadowOpacity: 0.6,
-    shadowRadius: 24,
-    borderColor: "#dc2626",
-    transform: [{ scale: 0.95 }],
-  },
-  sosButtonSent: {
-    backgroundColor: "#16a34a",
-    shadowColor: "#16a34a",
-    borderColor: "rgba(22, 163, 74, 0.3)",
-  },
-  sosButtonInner: {
     justifyContent: "center",
-    alignItems: "center",
+    marginBottom: 18,
+    shadowColor: "#3e8cff",
+    shadowOpacity: 0.3,
+    shadowRadius: 18,
+    elevation: 8,
+  },
+  sosButtonEmergency: {
+    backgroundColor: "#b71c1c",
+    shadowColor: "#b71c1c",
   },
   sosText: {
-    color: "#ffffff",
-    fontSize: 18,
+    color: "#fff",
     fontWeight: "700",
-    textAlign: "center",
-    letterSpacing: 0.5,
-  },
-  sosTextActive: {
     fontSize: 16,
+    textAlign: "center",
+  },
+  countdownText: {
+    color: "#fff",
+    fontWeight: "bold",
+    fontSize: 38,
+    textAlign: "center",
   },
   sosSentText: {
-    color: "#ffffff",
-    fontSize: 16,
-    fontWeight: "700",
+    color: "#fff",
+    fontWeight: "bold",
+    fontSize: 18,
     textAlign: "center",
-    letterSpacing: 0.5,
-    lineHeight: 22,
+    marginBottom: 2,
   },
-  
-  // Quick Assistance
-  quickAssist: {
-    alignItems: "center",
+  sosSentSubText: {
+    color: "#fff",
+    fontSize: 14,
+    textAlign: "center",
   },
-  quickAssistEmergency: {
-    backgroundColor: "rgba(255, 255, 255, 0.1)",
-    borderRadius: 20,
-    padding: 20,
-    marginTop: -10,
+  sosSubText: {
+    color: "#fff",
+    fontSize: 12,
+    textAlign: "center",
+    opacity: 0.8,
+    marginTop: 2,
   },
-  quickAssistTitle: {
-    fontSize: 20,
-    fontWeight: "700",
-    color: "#ffffff",
-    marginBottom: 20,
-    letterSpacing: 0.5,
+  shakeText: {
+    color: "#fff",
+    fontSize: 12,
+    textAlign: "center",
+    opacity: 0.9,
+    marginTop: 4,
   },
-  quickAssistTitleEmergency: {
-    color: "#dc2626",
+  cardText: {
+    color: "#ccc",
+    fontSize: 15,
+    textAlign: "center",
+    marginTop: 4,
   },
-  assistGrid: {
-    width: "100%",
+  assistSection: {
+    width: "88%",
+    marginBottom: 18,
+  },
+  assistTitle: {
+    fontSize: 16,
+    fontWeight: "600",
+    color: "#3e8cff",
+    marginBottom: 10,
+    marginLeft: 2,
   },
   assistRow: {
     flexDirection: "row",
-    justifyContent: "space-around",
-    marginBottom: 16,
+    justifyContent: "space-between",
   },
-  assistButton: {
-    backgroundColor: "rgba(255, 255, 255, 0.1)",
-    borderRadius: 20,
-    paddingVertical: 16,
-    paddingHorizontal: 12,
+  assistBtn: {
     alignItems: "center",
-    minWidth: 90,
-    borderWidth: 2,
-    borderColor: "transparent",
+    justifyContent: "center",
+    borderRadius: 14,
+    paddingVertical: 10,
+    paddingHorizontal: 8,
+    width: 64,
+    marginHorizontal: 2,
+    backgroundColor: "#232323",
     shadowColor: "#000",
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.2,
-    shadowRadius: 8,
-    elevation: 4,
+    shadowOpacity: 0.08,
+    shadowRadius: 4,
+    elevation: 2,
   },
-  policeButton: {
-    borderColor: "rgba(59, 130, 246, 0.5)",
-    backgroundColor: "rgba(59, 130, 246, 0.1)",
-  },
-  medicalButton: {
-    borderColor: "rgba(34, 197, 94, 0.5)",
-    backgroundColor: "rgba(34, 197, 94, 0.1)",
-  },
-  fireButton: {
-    borderColor: "rgba(239, 68, 68, 0.5)",
-    backgroundColor: "rgba(239, 68, 68, 0.1)",
-  },
-  womenButton: {
-    borderColor: "rgba(236, 72, 153, 0.5)",
-    backgroundColor: "rgba(236, 72, 153, 0.1)",
-  },
-  childButton: {
-    borderColor: "rgba(251, 191, 36, 0.5)",
-    backgroundColor: "rgba(251, 191, 36, 0.1)",
-  },
-  assistIcon: {
-    fontSize: 24,
-    marginBottom: 6,
-  },
-  assistText: {
-    color: "#ffffff",
+  assistLabel: {
     fontSize: 12,
     fontWeight: "600",
-    textAlign: "center",
+    marginTop: 4,
   },
-  assistTextEmergency: {
-    color: "#374151",
+  illustrationWrap: {
+    width: "88%",
+    alignItems: "center",
+    marginTop: 12,
+  },
+  illustration: {
+    width: "100%",
+    height: 120,
+    borderRadius: 18,
+    resizeMode: "cover",
+    opacity: 0.8,
   },
 });
