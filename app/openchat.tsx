@@ -1,18 +1,11 @@
 import React, { useState } from "react";
-import { 
-  FlatList, 
-  Image, 
-  KeyboardAvoidingView, 
-  Platform, 
-  StyleSheet, 
-  Text, 
-  TextInput, 
-  TouchableOpacity, 
-  View 
+import {
+    FlatList, Image,
+    KeyboardAvoidingView,
+    Platform, StyleSheet, Text, TextInput, TouchableOpacity, View
 } from "react-native";
 
-// Example initial messages for different friends
-const initialMessages = {
+const initialMessages: { [key: string]: any[] } = {
   "1": [
     { id: "1", text: "Hey, how are you?", sender: "friend", time: "09:30 AM" },
     { id: "2", text: "I'm good! How about you?", sender: "me", time: "09:31 AM" },
@@ -32,34 +25,102 @@ const initialMessages = {
   ],
 };
 
+interface Message {
+  id: string;
+  text: string;
+  sender: string;
+  time?: string;
+}
+
 interface OpenChatProps {
   friend: {
     id: string;
     name: string;
     avatar: string;
     status: string;
+    isBot?: boolean;
   };
   onBackPress: () => void;
 }
 
 export default function OpenChat({ friend, onBackPress }: OpenChatProps) {
   const [input, setInput] = useState("");
-  const [chatMessages, setChatMessages] = useState(
-    initialMessages[friend.id] || []
+  const [loading, setLoading] = useState(false);
+  const [chatMessages, setChatMessages] = useState<Message[]>(
+    friend.isBot
+      ? [{ id: "1", sender: "bot", text: "Hi! I'm TRACE Bot. How can I help you today?" }]
+      : initialMessages[friend.id] || []
   );
 
-  const sendMessage = () => {
-    if (input.trim() === "") return;
-    setChatMessages([
-      ...chatMessages,
-      {
-        id: String(chatMessages.length + 1),
-        text: input,
-        sender: "me",
-        time: "Now",
-      },
-    ]);
+  const sendMessage = async () => {
+    if (!input.trim()) return;
+
+    const userMessage: Message = {
+      id: Date.now().toString(),
+      sender: friend.isBot ? "user" : "me",
+      text: input,
+      time: friend.isBot ? undefined : "Now"
+    };
+
+    setChatMessages((prev) => [...prev, userMessage]);
+    const currentInput = input;
     setInput("");
+
+    if (friend.isBot) {
+      setLoading(true);
+      try {
+        const response = await fetch("http://localhost:5000/chat", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ question: currentInput, history: chatMessages }),
+        });
+        const data = await response.json();
+        
+        const botMessage: Message = {
+          id: Date.now().toString() + "b",
+          sender: "bot",
+          text: data.answer
+        };
+        
+        setChatMessages((prev) => [...prev, botMessage]);
+      } catch (err) {
+        const errorMessage: Message = {
+          id: Date.now().toString() + "e",
+          sender: "bot",
+          text: "Sorry, I couldn't connect to the bot."
+        };
+        setChatMessages((prev) => [...prev, errorMessage]);
+      } finally {
+        setLoading(false);
+      }
+    }
+  };
+
+  const renderMessage = ({ item }: { item: Message }) => {
+    if (friend.isBot) {
+      return (
+        <View
+          style={[
+            styles.msgBubble,
+            item.sender === "bot" ? styles.botBubble : styles.userBubble,
+          ]}
+        >
+          <Text style={styles.msgText}>{item.text}</Text>
+        </View>
+      );
+    }
+
+    return (
+      <View
+        style={[
+          styles.messageContainer,
+          item.sender === "me" ? styles.myMessage : styles.friendMessage,
+        ]}
+      >
+        <Text style={styles.messageText}>{item.text}</Text>
+        {item.time && <Text style={styles.messageTime}>{item.time}</Text>}
+      </View>
+    );
   };
 
   return (
@@ -87,32 +148,29 @@ export default function OpenChat({ friend, onBackPress }: OpenChatProps) {
       <FlatList
         data={chatMessages}
         keyExtractor={(item) => item.id}
-        renderItem={({ item }) => (
-          <View
-            style={[
-              styles.messageContainer,
-              item.sender === "me" ? styles.myMessage : styles.friendMessage,
-            ]}
-          >
-            <Text style={styles.messageText}>{item.text}</Text>
-            <Text style={styles.messageTime}>{item.time}</Text>
-          </View>
-        )}
-        contentContainerStyle={styles.messagesList}
-        inverted
+        renderItem={renderMessage}
+        contentContainerStyle={friend.isBot ? styles.list : styles.messagesList}
+        inverted={!friend.isBot}
       />
 
       {/* Input Bar */}
-      <View style={styles.inputBar}>
+      <View style={friend.isBot ? styles.inputRow : styles.inputBar}>
         <TextInput
           style={styles.input}
           placeholder="Type a message"
           placeholderTextColor="#888"
           value={input}
           onChangeText={setInput}
+          editable={!loading}
         />
-        <TouchableOpacity style={styles.sendButton} onPress={sendMessage}>
-          <Text style={styles.sendButtonText}>Send</Text>
+        <TouchableOpacity
+          style={friend.isBot ? styles.sendBtn : styles.sendButton}
+          onPress={sendMessage}
+          disabled={loading}
+        >
+          <Text style={friend.isBot ? styles.sendBtnText : styles.sendButtonText}>
+            {loading ? "..." : "Send"}
+          </Text>
         </TouchableOpacity>
       </View>
     </KeyboardAvoidingView>
@@ -124,6 +182,7 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: "#181818",
   },
+  // Header styles
   header: {
     flexDirection: "row",
     alignItems: "center",
@@ -165,6 +224,50 @@ const styles = StyleSheet.create({
     color: "#3e8cff",
     marginTop: 2,
   },
+  
+  // Bot chat styles
+  list: {
+    padding: 16,
+  },
+  msgBubble: {
+    maxWidth: "80%",
+    borderRadius: 16,
+    padding: 12,
+    marginBottom: 10,
+  },
+  botBubble: {
+    backgroundColor: "#232323",
+    alignSelf: "flex-start",
+  },
+  userBubble: {
+    backgroundColor: "#3e8cff",
+    alignSelf: "flex-end",
+  },
+  msgText: {
+    color: "#fff",
+    fontSize: 15,
+  },
+  inputRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    padding: 12,
+    borderTopWidth: 1,
+    borderColor: "#232323",
+    backgroundColor: "#232323",
+  },
+  sendBtn: {
+    backgroundColor: "#3e8cff",
+    borderRadius: 12,
+    paddingVertical: 8,
+    paddingHorizontal: 18,
+  },
+  sendBtnText: {
+    color: "#fff",
+    fontWeight: "bold",
+    fontSize: 16,
+  },
+  
+  // Friend chat styles
   messagesList: {
     paddingHorizontal: 12,
     paddingVertical: 10,

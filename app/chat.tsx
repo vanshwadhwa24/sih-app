@@ -4,6 +4,15 @@ import OpenChat from "./openchat";
 
 const friends = [
   {
+    id: "0",
+    name: "TRACE Bot",
+    lastMessage: "Ask me anything about travel safety!",
+    time: "Online",
+    avatar: "https://cdn-icons-png.flaticon.com/512/4712/4712027.png",
+    status: "online",
+    isBot: true,
+  },
+  {
     id: "1",
     name: "Amit Sharma",
     lastMessage: "Hey, how are you?",
